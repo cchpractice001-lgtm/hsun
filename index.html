@@ -1,0 +1,1564 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Academic Experiment</title>
+    <style>
+        /* Basic neutral reset */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background-color: #f5f5f5;
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+            /* Prevent body scroll, handle in main */
+        }
+
+        /* Sidebar Styles - Fixed Narrow */
+        .sidebar {
+            width: 60px;
+            background-color: #333;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 1rem 0;
+            flex-shrink: 0;
+            z-index: 20;
+            /* Above drawer */
+        }
+
+        .sidebar-icon {
+            width: 40px;
+            height: 40px;
+            background-color: #555;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.2rem;
+            cursor: pointer;
+            user-select: none;
+            transition: background 0.2s;
+        }
+
+        .sidebar-icon:hover {
+            background-color: #666;
+        }
+
+        .sidebar-icon.active {
+            background-color: #4a90e2;
+            /* Active state color */
+            box-shadow: 0 0 5px rgba(0, 0, 0, 0.3);
+        }
+
+        /* Drawer Styles */
+        .drawer {
+            width: 300px;
+            background-color: #fff;
+            border-right: 1px solid #ddd;
+            display: flex;
+            flex-direction: column;
+            transition: margin-left 0.3s ease;
+            margin-left: -300px;
+            /* Hidden by default */
+            z-index: 10;
+            box-shadow: 2px 0 5px rgba(0, 0, 0, 0.05);
+        }
+
+        .drawer.open {
+            margin-left: 0;
+        }
+
+        .drawer-header {
+            padding: 1rem;
+            border-bottom: 1px solid #eee;
+            font-weight: 600;
+            color: #444;
+            background-color: #fafafa;
+        }
+
+        .drawer-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1rem;
+        }
+
+        /* Custom Accordion Styles */
+        .acc-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .acc-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            user-select: none;
+            transition: background 0.2s;
+        }
+
+        .acc-title {
+            font-weight: 600;
+        }
+
+        .acc-chevron {
+            /* Common for both text (Level 2) and SVG (Level 1) if mixed, 
+               but refined for SVG priority */
+            transition: transform 0.2s ease;
+            color: currentColor;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Level 1 uses SVG */
+        .level-1-header .acc-chevron {
+            width: 18px;
+            height: 18px;
+            stroke: currentColor;
+            stroke-width: 2;
+        }
+
+        /* Rotate chevron when open */
+        .acc-header.is-open .acc-chevron {
+            transform: rotate(180deg);
+        }
+
+        .acc-content {
+            overflow: hidden;
+            display: none;
+            /* Hidden by default */
+        }
+
+        .acc-content.is-open {
+            display: block;
+        }
+
+        /* Level 1 Specifics */
+        .level-1-group {
+            margin-bottom: 0.5rem;
+        }
+
+        .level-1-header {
+            font-size: 0.95rem;
+            color: #444;
+            padding: 0.75rem 0.5rem;
+            border-bottom: 1px solid #eee;
+            /* Divider requsted */
+        }
+
+        .level-1-header:hover {
+            background-color: #fafafa;
+        }
+
+        /* Level 2 Specifics */
+        .level-2-container {
+            /* Container for all Level 2 items inside Level 1 content */
+            padding-top: 0.5rem;
+            padding-bottom: 0.5rem;
+        }
+
+        .level-2-group {
+            margin-bottom: 0.25rem;
+        }
+
+        .level-2-header {
+            font-size: 0.9rem;
+            color: #666;
+            padding: 0.4rem 0.5rem 0.4rem 1rem;
+            /* Indent */
+            border-radius: 4px;
+        }
+
+        .level-2-header:hover {
+            color: #333;
+            background-color: #f5f5f5;
+        }
+
+        .level-2-header .acc-chevron {
+            width: 16px;
+            height: 16px;
+            stroke-width: 2;
+        }
+
+        /* Level 3 (Tags) */
+        /* Flex container for tags, nested inside acc-content */
+        .level-3-container {
+            padding: 0.5rem 0 1rem 1.5rem;
+            /* Indent tags relative to L2 */
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        .vocab-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        .vocab-item {
+            background: #fff;
+            border: 1px solid #ddd;
+            padding: 0.4rem 0.8rem;
+            border-radius: 20px;
+            /* Capsule/Tag style */
+            font-size: 0.85rem;
+            cursor: move;
+            /* Drag cursor */
+            transition: all 0.2s;
+            user-select: none;
+            display: inline-block;
+        }
+
+        .vocab-item:hover {
+            border-color: #4a90e2;
+            color: #4a90e2;
+            transform: translateY(-1px);
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+        }
+
+        .vocab-item:active {
+            cursor: grabbing;
+        }
+
+        /* Main Content Container - Compact for One Page */
+        #app {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 1rem;
+            /* Reduced padding */
+            gap: 1rem;
+            /* Reduced gap between cards */
+            height: 100vh;
+            overflow: hidden;
+            /* Prevent body scroll if possible, content inside cards might scroll */
+            box-sizing: border-box;
+        }
+
+        /* Card Styles */
+        .card {
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            padding: 1.25rem;
+            /* Slightly reduced padding */
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+            position: relative;
+        }
+
+        /* --- TOP CARD: AI Result --- */
+        .top-card {
+            flex: 0 0 55vh;
+            /* Fixed height ratio ~55% of viewport */
+            min-height: 0;
+            /* Allow shrinking if needed */
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Top Card Header - Simple (Just Title) */
+        .top-card-header {
+            margin-bottom: 0.5rem;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 0.5rem;
+        }
+
+        .top-card-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #444;
+            margin: 0;
+        }
+
+        .result-container {
+            flex: 1;
+            display: flex !important;
+            /* Force flex */
+            align-items: center !important;
+            /* Vertical Center */
+            justify-content: center !important;
+            /* Horizontal Center */
+            background-color: #fafafa;
+            border-radius: 4px;
+            margin-top: 0;
+            /* Reset */
+            overflow: hidden;
+            position: relative;
+        }
+
+        .placeholder-text {
+            font-size: 0.9rem;
+            color: #999;
+            font-style: italic;
+            text-align: center;
+            margin: 0;
+        }
+
+        /* --- BOTTOM CARD: Design Concept --- */
+        .bottom-card {
+            flex: 1;
+            /* Take remaining space */
+            min-height: 0;
+            /* Allow flex shrink */
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Unified Concept Header for Bottom Card */
+        .concept-header {
+            display: flex;
+            flex-direction: row;
+            /* Changed to row for inline hint */
+            align-items: baseline;
+            /* Align text baseline */
+            justify-content: flex-start;
+            width: 100%;
+            margin-bottom: 1rem;
+            /* Spacing below header */
+            flex-wrap: wrap;
+            /* Allow wrapping on small screens */
+            gap: 1rem;
+            /* Added border bottom to match Top Card */
+            border-bottom: 1px solid #eee;
+            padding-bottom: 0.5rem;
+        }
+
+        .concept-title {
+            font-size: 1.1rem;
+            /* H3 size */
+            font-weight: 600;
+            color: #444;
+            margin: 0;
+            white-space: nowrap;
+        }
+
+        /* Removed divider based on new layout request */
+        /* .concept-divider { ... } */
+
+        .concept-hint {
+            font-size: 0.85rem;
+            color: #999;
+            font-style: italic;
+            /* Use italic as requested */
+            margin: 0;
+        }
+
+        /* Input Areas */
+        .input-area {
+            display: flex;
+            gap: 12px;
+            width: 100%;
+        }
+
+        /* Natural Mode Input */
+        /* .input-area {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            width: 100%;
+        } */
+
+        .text-input {
+            flex: 1;
+            height: 56px;
+            padding: 0.75rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 1rem;
+            resize: none;
+            font-family: inherit;
+        }
+
+        .text-input:focus {
+            outline: none;
+            border-color: #666;
+        }
+
+        #btn-generate {
+            height: 56px;
+            padding: 0 1.5rem;
+            background-color: #333;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        #btn-generate:hover {
+            background-color: #555;
+        }
+
+        /* Result Card Styles - REFINED */
+        /* .result-container {
+            flex: 1;
+            min-height: 300px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #888;
+            font-size: 0.9rem;
+        } */
+
+        /* .placeholder-text {
+            font-style: italic;
+        } */
+
+        /* FBS Mode Styles in Main Card */
+        .fbs-container {
+            display: flex;
+            flex-direction: column;
+            /* Back to column because instruction is top-level */
+            gap: 0;
+            /* Gap handled by internal elements */
+            width: 100%;
+            animation: fadeIn 0.3s ease;
+            padding-top: 0;
+            /* Remove any top padding as spacing is handled by hint-text margin */
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(5px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* SENTENCE BUILDER / INLINE SLOTS */
+        .sentence-builder {
+            flex: 1;
+            /* Take remaining space */
+            display: flex;
+            flex-direction: column;
+            gap: 0.8rem;
+            /* Reduced gap */
+            padding: 0.5rem;
+            /* Reduced padding */
+            font-size: 1rem;
+            /* Slightly smaller font if needed */
+            color: #333;
+            line-height: 1.8;
+            background: #fff;
+            border: 1px solid #ddd;
+            /* Match input border */
+            border-radius: 4px;
+        }
+
+        .sentence-line {
+            display: flex;
+            align-items: center;
+            /* Center vertical */
+            flex-wrap: wrap;
+            /* Allow wrapping */
+            gap: 0.4rem;
+        }
+
+        .sentence-text {
+            white-space: nowrap;
+        }
+
+        .slot-zone {
+            display: inline-flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.25rem;
+            min-width: 100px;
+            /* Slightly smaller min-width */
+            height: 48px;
+            /* Fixed larger height to avoid jump */
+            /* Removed height: fixed, using min-height large enough or explicit height if strict about no-jump */
+            /* Using min-height: 48px seems reasonable, let's try height: 48px if content fits, or min-height */
+            /* User requested "Fixed height (avoid jump)" -> min-height coupled with generous spacing */
+
+            border: 2px dashed #ccc;
+            border-radius: 20px;
+            /* Larger radius matching chips (20px) */
+            padding: 0.2rem 0.5rem;
+            background-color: #fff;
+            transition: all 0.2s;
+            position: relative;
+            vertical-align: middle;
+            box-sizing: border-box;
+        }
+
+        .slot-zone:empty::before {
+            content: attr(data-placeholder);
+            color: #ccc;
+            font-size: 0.85rem;
+            pointer-events: none;
+            position: absolute;
+            /* Center placeholder */
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            white-space: nowrap;
+        }
+
+        .slot-zone.drag-over {
+            background-color: #f5f5f5;
+            border-color: #999;
+        }
+
+        /* Slot Error Shake Animation */
+        .slot-error {
+            animation: shake 0.4s cubic-bezier(.36, .07, .19, .97) both;
+            border-color: #e74c3c;
+        }
+
+        @keyframes shake {
+
+            10%,
+            90% {
+                transform: translate3d(-1px, 0, 0);
+            }
+
+            20%,
+            80% {
+                transform: translate3d(2px, 0, 0);
+            }
+
+            30%,
+            50%,
+            70% {
+                transform: translate3d(-4px, 0, 0);
+            }
+
+            40%,
+            60% {
+                transform: translate3d(4px, 0, 0);
+            }
+        }
+
+        /* Shared Term Chip (Left & Right) */
+        .term-chip {
+            background: #fff;
+            border: 1px solid #ddd;
+            padding: 0.3rem 0.8rem;
+            border-radius: 20px;
+            /* Capsule/Tag style */
+            font-size: 0.85rem;
+            cursor: move;
+            /* Drag cursor */
+            transition: all 0.2s;
+            user-select: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            white-space: nowrap;
+        }
+
+        /* Shared Hover & Selected Style */
+        .term-chip:hover,
+        .term-chip.selected {
+            border-color: #4a90e2;
+            color: #4a90e2;
+            transform: translateY(-1px);
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+            background-color: #fff;
+            /* Keep white bg unless specified otherwise */
+        }
+
+        .term-chip:active {
+            cursor: grabbing;
+        }
+
+        /* Additional override if selected needs background */
+        /* .term-chip.selected {
+            background-color: #eef; 
+            font-weight: 500;
+        } */
+        /* User requested identical to hover, so we remove extra selected bg for now or keep it minimal if they want just the "light" effect */
+
+        /* Let's follow the user request: "Same visual as hover" 
+           Current hover: border-color: #4a90e2, color: #4a90e2, translateY, shadow.
+           We'll apply this to .selected too.
+        */
+
+
+        /* Remove Button (Right Side Only) */
+        .term-chip .remove-btn {
+            cursor: pointer;
+            color: #999;
+            font-weight: bold;
+            font-size: 1rem;
+            line-height: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            margin-left: 2px;
+            transition: all 0.2s;
+        }
+
+        .term-chip .remove-btn:hover {
+            color: #d00;
+            background-color: rgba(0, 0, 0, 0.05);
+        }
+
+        /* Slot Zone styling overrides */
+        .slot-zone .term-chip {
+            margin: 0.1rem;
+            /* Spacing inside slot */
+            animation: popIn 0.2s;
+        }
+
+        @keyframes popIn {
+            from {
+                transform: scale(0.8);
+                opacity: 0;
+            }
+
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        /* Generate Button for FBS (Reusing Natural Mode Style) */
+        /* Since structure is flex-row, we can just reuse #btn-generate styles or apply same class */
+        .btn-generate-fbs {
+            height: 56px;
+            /* Match Natural Mode Button Height */
+            padding: 0 1.5rem;
+            background-color: #333;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: flex;
+            /* Flex for centering content */
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            /* Prevent shrinking */
+        }
+
+        .btn-generate-fbs:hover {
+            background-color: #555;
+        }
+
+        .btn-generate-fbs:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+        /* Layout specific adjustments based on requirements */
+        /* .top-card {
+            flex: 1.5;
+            Larger area for image result
+        } */
+
+        /* .bottom-card {
+            flex: 1;
+            Input area
+            Removed min-height to adapt to content
+        } */
+
+        /* Hidden/Utility Sections */
+        .hidden {
+            display: none !important;
+        }
+
+        /* Log Area - Minimalist/Bottom */
+        .log-area {
+            margin-top: auto;
+            font-size: 0.75rem;
+            opacity: 0.6;
+            padding: 0.5rem 1.5rem;
+            /* Add padding consistent with main layout */
+        }
+
+        .log-area summary {
+            cursor: pointer;
+        }
+
+        /* Shared Instruction / Hint Text */
+        /* .hint-text {
+            font-size: 0.9rem;
+            color: #999;
+            Updated to lighter gray as requested
+            font-style: italic;
+            Italic per request
+            line-height: 1.5;
+            Slightly increased line-height for better readability
+            text-align: left;
+            Explicitly left aligned
+            margin: 1rem 0 1.5rem 0;
+            Request: 1rem 0 1.5rem 0
+        } */
+
+        /* Instruction Wrapper for spacing */
+        /* .instruction-wrapper {
+            margin-top: 0.75rem;
+            Balanced top margin
+            margin-bottom: 0.75rem;
+            Balanced bottom margin for visual centering
+            display: flex;
+            align-items: center;
+        } */
+        /* Save Button Style */
+        .save-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            z-index: 5;
+            background: rgba(255, 255, 255, 0.9);
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 6px 10px;
+            font-size: 0.85rem;
+            color: #444;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+
+        .save-btn:hover {
+            background: #fff;
+            border-color: #4a90e2;
+            color: #4a90e2;
+        }
+
+        .save-btn.success {
+            background: #4caf50;
+            color: #fff;
+            border-color: #4caf50;
+        }
+
+        .save-btn svg {
+            width: 16px;
+            height: 16px;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="sidebar-icon" id="mode-toggle" title="切換模式">≡</div>
+    </aside>
+
+    <!-- Drawer (Dictionary) -->
+    <div class="drawer" id="vocab-drawer">
+        <div class="drawer-header">語意資料庫</div>
+        <div class="drawer-content">
+
+            <!-- Dynamic content will be injected here by initDrawerVocab() -->
+
+        </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <div id="app">
+
+        <!-- Top Card: AI Result -->
+        <section class="card top-card">
+            <div class="top-card-header">
+                <h2 class="top-card-title">AI 生成結果</h2>
+            </div>
+            <div id="image-display-area" class="result-container">
+                <p class="placeholder-text">請在下方輸入您的設計想法</p>
+                <button id="btn-save-image" class="save-btn hidden" title="儲存圖片">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                        <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                        <polyline points="7 3 7 8 15 8"></polyline>
+                    </svg>
+                    <span>儲存圖片</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Bottom Card: Design Concept -->
+        <section class="card bottom-card">
+
+            <!-- Unified Header for Bottom Card -->
+            <div class="concept-header">
+                <h3 class="concept-title" id="input-card-title">設計概念（自然語言模式）</h3>
+                <span class="concept-hint" id="input-card-instruction">請用您自己的話描述水壺設計</span>
+            </div>
+
+            <!-- NATURAL LANGUAGE MODE (Default) -->
+            <div id="mode-natural">
+                <div class="input-area" id="block-natural">
+                    <textarea class="text-input" placeholder="請輸入您的設計想法..."></textarea>
+                    <button id="btn-generate" title="傳送">➤</button>
+                </div>
+            </div>
+
+            <!-- STRUCTURED FBS MODE (Initially Hidden) -->
+            <div id="mode-fbs" class="fbs-container hidden">
+
+                <div class="fbs-input-row" style="display: flex; gap: 12px; width: 100%; align-items: flex-end;">
+                    <!-- Inline Sentence Builder -->
+                    <div class="sentence-builder">
+                        <div class="sentence-line">
+                            <span class="sentence-text">請生成一款</span>
+                            <div class="slot-zone" id="slot-f" data-type="f" data-placeholder="功能"></div>
+                            <span class="sentence-text">的運動水壺，</span>
+                        </div>
+
+                        <div class="sentence-line">
+                            <span class="sentence-text">使用者可透過</span>
+                            <div class="slot-zone" id="slot-b" data-type="b" data-placeholder="行為"></div>
+                            <span class="sentence-text">進行操作，</span>
+                        </div>
+
+                        <div class="sentence-line">
+                            <span class="sentence-text">其結構包含</span>
+                            <div class="slot-zone" id="slot-s" data-type="s" data-placeholder="結構"></div>
+                            <span class="sentence-text">。</span>
+                        </div>
+                    </div>
+
+                    <!-- Action (Same style as NL button) -->
+                    <button id="btn-generate-fbs" class="btn-generate-fbs" title="生成設計">➤</button>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- Hidden Logic Containers -->
+        <div class="hidden">
+            <div id="block-fbs-logic-placeholder"></div>
+        </div>
+
+        <!-- Minimal Log Area -->
+        <section id="log-display-area" class="log-area" style="display:none;">
+            <details>
+                <summary>Logs</summary>
+                <div id="log-content">[System Ready]</div>
+            </details>
+        </section>
+
+    </div>
+
+    <script>
+        console.log('Experiment Interface Re-Layout (Inline Slots) Initialized');
+
+        // --- DATA & STATE ---
+        const SEMANTIC_DB = [
+            {
+                id: "F",
+                label: "功能",
+                children: [
+                    {
+                        id: "F-usability",
+                        label: "使用性",
+                        children: [
+                            { id: "F-usability-use", label: "方便使用", type: "term" },
+                            { id: "F-usability-open", label: "方便開啟", type: "term" },
+                            { id: "F-usability-drink", label: "方便飲用", type: "term" },
+                            { id: "F-usability-fill", label: "方便注水", type: "term" },
+                            { id: "F-usability-clean", label: "容易清洗", type: "term" },
+                            { id: "F-usability-view", label: "方便觀察水量", type: "term" }
+                        ]
+                    },
+                    {
+                        id: "F-portability",
+                        label: "攜帶性",
+                        children: [
+                            { id: "F-portability-carry", label: "方便攜帶", type: "term" },
+                            { id: "F-portability-grip", label: "方便抓握", type: "term" }
+                        ]
+                    },
+                    {
+                        id: "F-safety",
+                        label: "安全性",
+                        children: [
+                            { id: "F-safety-anti-slip", label: "止滑", type: "term" },
+                            { id: "F-safety-durable", label: "防摔耐用", type: "term" },
+                            { id: "F-safety-leakproof", label: "防漏", type: "term" }
+                        ]
+                    },
+                    {
+                        id: "F-purpose",
+                        label: "用途性",
+                        children: [
+                            { id: "F-purpose-shake", label: "搖搖杯", type: "term" },
+                            { id: "F-purpose-thermal", label: "保溫", type: "term" }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: "B",
+                label: "行為",
+                children: [
+                    {
+                        id: "B-open",
+                        label: "開蓋方式",
+                        children: [
+                            { id: "B-open-rotate-cap", label: "旋轉開啟瓶蓋", type: "term" },
+                            { id: "B-open-rotate-mouth", label: "旋轉開啟瓶口", type: "term" },
+                            { id: "B-open-finger-lift", label: "手指掀開蓋子", type: "term" },
+                            { id: "B-open-button", label: "一鍵按壓按鈕開蓋", type: "term" },
+                            { id: "B-open-push-slide", label: "下壓後掀開蓋", type: "term" },
+                            { id: "B-open-two-hand", label: "雙手開蓋", type: "term" }
+                        ]
+                    },
+                    {
+                        id: "B-drink",
+                        label: "飲用方式",
+                        children: [
+                            { id: "B-drink-direct", label: "就口飲用", type: "term" },
+                            { id: "B-drink-straw", label: "吸允方式飲用", type: "term" }
+                        ]
+                    },
+                    {
+                        id: "B-carry",
+                        label: "攜帶方式",
+                        children: [
+                            { id: "B-carry-hand", label: "手提攜帶", type: "term" },
+                            { id: "B-carry-finger", label: "單手指攜帶", type: "term" },
+                            { id: "B-carry-wrist", label: "掛在手腕上攜帶", type: "term" }
+                        ]
+                    },
+                    {
+                        id: "B-observe",
+                        label: "狀態觀察",
+                        children: [
+                            { id: "B-observe-water", label: "觀察注水量", type: "term" }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: "S",
+                label: "結構",
+                children: [
+                    {
+                        id: "S-mouth-structure",
+                        label: "瓶口與飲用結構",
+                        children: [
+                            { id: "S-mouth-large", label: "口徑大", type: "term" },
+                            { id: "S-mouth-small", label: "口徑小", type: "term" },
+                            { id: "S-mouth-straw", label: "有吸管", type: "term" }
+                        ]
+                    },
+                    {
+                        id: "S-open-structure",
+                        label: "開蓋結構",
+                        children: [
+                            { id: "S-open-screw", label: "旋蓋式", type: "term" },
+                            { id: "S-open-flip", label: "掀蓋式", type: "term" },
+                            { id: "S-open-pop", label: "彈蓋式", type: "term" }
+                        ]
+                    },
+                    {
+                        id: "S-carry-structure",
+                        label: "攜帶結構",
+                        children: [
+                            { id: "S-carry-handle", label: "提把", type: "term" },
+                            { id: "S-carry-handle-u", label: "U型提把", type: "term" },
+                            { id: "S-carry-handle-triangle", label: "三角形提把", type: "term" },
+                            { id: "S-carry-ring", label: "提環", type: "term" },
+                            { id: "S-carry-ring-top", label: "上方提環", type: "term" },
+                            { id: "S-carry-ring-bottom", label: "下方提環", type: "term" },
+                            { id: "S-carry-strap", label: "提帶", type: "term" },
+                            { id: "S-carry-hook", label: "掛鉤", type: "term" }
+                        ]
+                    },
+                    {
+                        id: "S-visual",
+                        label: "瓶身視覺結構",
+                        children: [
+                            { id: "S-visual-transparent", label: "透明瓶身", type: "term" },
+                            { id: "S-visual-semi", label: "半透明瓶身", type: "term" },
+                            { id: "S-visual-matte", label: "霧面瓶身", type: "term" },
+                            { id: "S-visual-scale", label: "瓶身透明有容量刻度", type: "term" }
+                        ]
+                    },
+                    {
+                        id: "S-form",
+                        label: "形態結構",
+                        children: [
+                            { id: "S-form-cylinder", label: "圓柱狀瓶身", type: "term" },
+                            { id: "S-form-trapezoid-cap", label: "倒梯形瓶蓋", type: "term" },
+                            { id: "S-form-groove", label: "瓶身處凹槽樣式", type: "term" },
+                            { id: "S-form-rubber-mid", label: "瓶身中段橡膠軟料", type: "term" },
+                            { id: "S-form-silicone-base", label: "矽膠止滑底部", type: "term" }
+                        ]
+                    },
+                    {
+                        id: "S-purpose-structure",
+                        label: "用途結構",
+                        children: [
+                            { id: "S-purpose-mixer", label: "有攪拌球", type: "term" }
+                        ]
+                    },
+                    {
+                        id: "S-capacity",
+                        label: "容量",
+                        children: [
+                            { id: "S-capacity-large", label: "大容量", type: "term" }
+                        ]
+                    },
+                    {
+                        id: "S-material",
+                        label: "材質",
+                        children: [
+                            { id: "S-material-metal", label: "金屬材質", type: "term" },
+                            { id: "S-material-plastic", label: "塑膠材質", type: "term" }
+                        ]
+                    }
+                ]
+            }
+        ];
+
+        const state = {
+            mode: 'natural', // 'natural' or 'fbs'
+            selectedIds: new Set(), // Track IDs for highlighting
+            selected: {
+                f: [], // Array of objects {id, label}
+                b: [],
+                s: []
+            },
+            lastPrompt: '',
+            lastImage: ''
+        };
+
+        // --- DOM ELEMENTS ---
+        const els = {
+            inputCardTitle: document.getElementById('input-card-title'),
+            inputCardInstruction: document.getElementById('input-card-instruction'),
+
+            modeNatural: document.getElementById('mode-natural'),
+            modeFbs: document.getElementById('mode-fbs'),
+
+            sidebarToggle: document.getElementById('mode-toggle'),
+            drawer: document.getElementById('vocab-drawer'),
+            drawerContent: document.querySelector('#vocab-drawer .drawer-content'), // Select the content container directly
+
+            // Slots
+            slotF: document.getElementById('slot-f'),
+            slotB: document.getElementById('slot-b'),
+            slotS: document.getElementById('slot-s'),
+
+            btnGenerateFbs: document.getElementById('btn-generate-fbs'),
+            btnGenerateNatural: document.getElementById('btn-generate'),
+            textInputNatural: document.querySelector('.text-input'),
+            btnSaveImage: document.getElementById('btn-save-image')
+        };
+
+        // --- INITIALIZATION ---
+        initDrawerVocab();
+        setupDragAndDrop();
+
+        // --- EVENT LISTENERS ---
+
+        // Mode Toggle (Linked to Drawer)
+        els.sidebarToggle.addEventListener('click', toggleDrawerMode);
+
+        // FBS Generate
+        els.btnGenerateFbs.addEventListener('click', handleFbsGenerate);
+
+        // Save Image
+        els.btnSaveImage.addEventListener('click', handleSaveImage);
+
+        // Natural Generate
+        els.btnGenerateNatural.addEventListener('click', () => {
+            const input = els.textInputNatural.value;
+            log(`[Natural] Generated request: "${input}"`);
+        });
+
+        // --- FUNCTIONS ---
+
+        function toggleDrawerMode() {
+            const isOpening = !els.drawer.classList.contains('open');
+
+            if (isOpening) {
+                // Open Drawer -> Switch to FBS
+                els.drawer.classList.add('open');
+                els.sidebarToggle.classList.add('active');
+                state.mode = 'fbs';
+
+                els.modeNatural.classList.add('hidden');
+                els.modeFbs.classList.remove('hidden');
+                els.inputCardTitle.textContent = '設計概念（結構化模式）';
+                els.inputCardInstruction.textContent = '請拖曳左側詞彙完成設計概念組合';
+
+            } else {
+                // Close Drawer -> Switch to Natural
+                els.drawer.classList.remove('open');
+                els.sidebarToggle.classList.remove('active');
+                state.mode = 'natural';
+
+                els.modeFbs.classList.add('hidden');
+                els.modeNatural.classList.remove('hidden');
+                els.inputCardTitle.textContent = '設計概念（自然語言模式）';
+                els.inputCardInstruction.textContent = '請用您自己的話描述水壺設計';
+            }
+        }
+
+        function initDrawerVocab() {
+            // Clear existing content
+            els.drawerContent.innerHTML = '';
+
+            // Iterate over top-level items (F, B, S)
+            SEMANTIC_DB.forEach(category => {
+                const key = category.id.toLowerCase(); // Extract id for logic (f, b, s)
+
+                // Level 1 Group
+                const l1Group = document.createElement('div');
+                l1Group.className = 'acc-group level-1-group';
+
+                // Level 1 Header
+                const l1Header = document.createElement('div');
+                l1Header.className = 'acc-header level-1-header';
+                l1Header.innerHTML = `
+                    <span class="acc-title">${category.label}</span>
+                    <svg class="acc-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                `;
+                l1Header.onclick = () => toggleAccordion(l1Header, l1Content);
+
+                // Level 1 Content (Container for L2)
+                const l1Content = document.createElement('div');
+                l1Content.className = 'acc-content level-2-container'; // Hidden by default CSS
+
+                // Level 2 Sub-categories
+                if (category.children && category.children.length > 0) {
+                    category.children.forEach(sub => {
+                        // Level 2 Group
+                        const l2Group = document.createElement('div');
+                        l2Group.className = 'acc-group level-2-group';
+
+                        // Level 2 Header
+                        const l2Header = document.createElement('div');
+                        l2Header.className = 'acc-header level-2-header';
+                        l2Header.innerHTML = `
+                            <span class="acc-title">${sub.label}</span>
+                            <svg class="acc-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="6 9 12 15 18 9"></polyline>
+                            </svg>
+                        `;
+
+                        // Level 2 Content Wrapper (acc-content handles open/close)
+                        const l2Content = document.createElement('div');
+                        l2Content.className = 'acc-content';
+
+                        l2Header.onclick = (e) => {
+                            e.stopPropagation(); // Prevent bubbling to L1
+                            toggleAccordion(l2Header, l2Content);
+                        };
+
+                        // Level 3 Container (Handles Flex Layout)
+                        const l3Container = document.createElement('div');
+                        l3Container.className = 'level-3-container';
+
+                        // Level 3 Items (Tags)
+                        if (sub.children && sub.children.length > 0) {
+                            sub.children.forEach(item => {
+                                if (item.type === 'term') {
+                                    // Check selection state
+                                    const isSelected = state.selectedIds.has(item.id);
+                                    const el = createTermChip(key, item, isSelected, false);
+                                    l3Container.appendChild(el);
+                                }
+                            });
+                        }
+
+                        l2Content.appendChild(l3Container);
+
+                        l2Group.appendChild(l2Header);
+                        l2Group.appendChild(l2Content);
+
+                        l1Content.appendChild(l2Group);
+                    });
+                }
+
+                l1Group.appendChild(l1Header);
+                l1Group.appendChild(l1Content);
+
+                els.drawerContent.appendChild(l1Group);
+            });
+        }
+
+        function toggleAccordion(header, content) {
+            const isOpen = header.classList.contains('is-open');
+
+            if (isOpen) {
+                header.classList.remove('is-open');
+                content.classList.remove('is-open');
+                // Chevron rotation handled by CSS (.acc-header.is-open .acc-chevron)
+            } else {
+                header.classList.add('is-open');
+                content.classList.add('is-open');
+            }
+        }
+
+        /**
+         * Creates a shared Term Chip component.
+         * @param {string} categoryKey - 'f', 'b', 's'
+         * @param {object} item - { id, label, type }
+         * @param {boolean} isSelected - Should be highlighted?
+         * @param {boolean} isRemovable - Should have 'x' button? (For slot display)
+         */
+        function createTermChip(categoryKey, item, isSelected = false, isRemovable = false) {
+            const el = document.createElement('div');
+            el.className = `term-chip ${isSelected ? 'selected' : ''}`;
+            el.textContent = item.label;
+
+            // If in drawer (not removable), assign ID for lookup
+            if (!isRemovable) {
+                el.id = `term-${item.id}`;
+                el.draggable = true;
+                el.dataset.type = categoryKey;
+                el.dataset.id = item.id;
+
+                // Drag Start
+                el.addEventListener('dragstart', (e) => {
+                    e.dataTransfer.setData('text/plain', JSON.stringify({
+                        category: categoryKey,
+                        id: item.id,
+                        label: item.label
+                    }));
+                    e.dataTransfer.effectAllowed = 'copy';
+                });
+
+                // Double click interaction (Optional backup)
+                el.addEventListener('dblclick', () => {
+                    if (state.mode === 'fbs') {
+                        addTagToSlot_Logic(categoryKey, item);
+                    }
+                });
+            } else {
+                // If in slot (removable)
+                const removeBtn = document.createElement('span');
+                removeBtn.className = 'remove-btn';
+                removeBtn.innerHTML = '&times;';
+                removeBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    removeTagFromSlot_Logic(categoryKey, item);
+                };
+                el.appendChild(removeBtn);
+            }
+
+            return el;
+        }
+
+        function setupDragAndDrop() {
+            const slots = [els.slotF, els.slotB, els.slotS];
+
+            slots.forEach(slot => {
+                slot.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    slot.classList.add('drag-over');
+                    e.dataTransfer.dropEffect = 'copy';
+                });
+
+                slot.addEventListener('dragleave', () => {
+                    slot.classList.remove('drag-over');
+                });
+
+                slot.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    slot.classList.remove('drag-over');
+
+                    try {
+                        const data = JSON.parse(e.dataTransfer.getData('text/plain'));
+
+                        // Validation: Type Match
+                        if (data.category === slot.dataset.type) {
+                            addTagToSlot_Logic(data.category, { id: data.id, label: data.label });
+                        } else {
+                            // Slot Mismatch Feedback
+                            triggerSlotError(slot);
+                        }
+                    } catch (err) {
+                        console.error('Invalid drop data', err);
+                    }
+                });
+            });
+        }
+
+        function triggerSlotError(slot) {
+            slot.classList.add('slot-error');
+            setTimeout(() => {
+                slot.classList.remove('slot-error');
+            }, 400);
+        }
+
+        function addTagToSlot_Logic(categoryKey, item) {
+            // Prevent duplicates (check ID)
+            if (!state.selectedIds.has(item.id)) {
+                // Add to state
+                state.selected[categoryKey].push(item);
+                state.selectedIds.add(item.id);
+
+                // Update UI
+                updateSlotDisplay(categoryKey);
+                updateDrawerSelection(item.id, true);
+            }
+        }
+
+        function removeTagFromSlot_Logic(categoryKey, item) {
+            // Remove from state
+            state.selected[categoryKey] = state.selected[categoryKey].filter(i => i.id !== item.id);
+            state.selectedIds.delete(item.id);
+
+            // Update UI
+            updateSlotDisplay(categoryKey);
+            updateDrawerSelection(item.id, false);
+        }
+
+        function updateDrawerSelection(termId, isSelected) {
+            const el = document.getElementById(`term-${termId}`);
+            if (el) {
+                if (isSelected) {
+                    el.classList.add('selected');
+                } else {
+                    el.classList.remove('selected');
+                }
+            }
+        }
+
+        function updateSlotDisplay(categoryKey) {
+            const slot = els[`slot${categoryKey.toUpperCase()}`];
+            slot.innerHTML = ''; // Clear current content
+
+            const items = state.selected[categoryKey];
+
+            items.forEach((item, index) => {
+                // Create removable chip (Always selected/highlighted in slot)
+                const chip = createTermChip(categoryKey, item, true, true); // isSelected=true, isRemovable=true
+                slot.appendChild(chip);
+
+                // Add comma if not the last item
+                if (index < items.length - 1) {
+                    const comma = document.createElement('span');
+                    comma.className = 'slot-comma';
+                    comma.textContent = '、';
+                    slot.appendChild(comma);
+                }
+            });
+        }
+
+        // --- API Integration ---
+        let abortController = null;
+
+        /**
+         * Safe Network Wrapper (User Recommended)
+         */
+        async function callGenerateImageAPI(payload) {
+            if (abortController) {
+                abortController.abort();
+            }
+
+            abortController = new AbortController();
+            const myController = abortController;
+
+            try {
+                const response = await fetch("/api/generate-image", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload),
+                    signal: myController.signal,
+                });
+
+                const text = await response.text();
+                let data;
+
+                try {
+                    data = JSON.parse(text);
+                } catch {
+                    throw new Error(`API did not return JSON. status=${response.status}`);
+                }
+
+                if (!response.ok) {
+                    throw new Error(data?.error || `Request failed: ${response.status}`);
+                }
+
+                return data;
+
+            } catch (err) {
+                if (err?.name === "AbortError") {
+                    return null;
+                }
+                throw err;
+            } finally {
+                if (abortController === myController) {
+                    abortController = null;
+                }
+            }
+        }
+
+        /**
+         * UI Orchestrator: Handles button state, loading, and result display
+         */
+        async function runGenerationFlow(prompt, mode) {
+            // UI Loading State
+            const btn = mode === 'natural' ? els.btnGenerateNatural : els.btnGenerateFbs;
+            const originalText = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<span class="loading-spinner">⏳</span> 生成中...';
+
+            const resultArea = document.getElementById('image-display-area');
+            resultArea.innerHTML = '<p class="placeholder-text">AI 正在繪製您的設計...</p>';
+
+            try {
+                const data = await callGenerateImageAPI({ prompt, mode });
+
+                // If null, it was aborted, so we do nothing (let the next request handle UI)
+                if (!data) return;
+
+                // Render Image
+                if (data.image) {
+                    state.lastPrompt = prompt;
+                    state.lastImage = data.image;
+
+                    const img = new Image();
+                    img.src = data.image; // data:image/png;base64,...
+                    img.style.maxWidth = '100%';
+                    img.style.maxHeight = '100%';
+                    img.style.objectFit = 'contain';
+                    img.onload = () => {
+                        resultArea.innerHTML = '';
+                        resultArea.appendChild(img);
+                        // Show save button
+                        els.btnSaveImage.classList.remove('hidden');
+                        resultArea.appendChild(els.btnSaveImage);
+                    };
+                } else if (data.message) {
+                    els.btnSaveImage.classList.add('hidden');
+                    resultArea.innerHTML = `<div style="padding:1rem; text-align:center; color:#666;">
+                        <p>圖像生成服務暫時回應文字：</p>
+                        <p style="font-style:italic;">"${data.message}"</p>
+                    </div>`;
+                }
+
+                log(`[${mode.toUpperCase()}] Image generation success.`);
+
+            } catch (error) {
+                els.btnSaveImage.classList.add('hidden');
+                console.error('Generation Failed:', error);
+                alert('生成失敗: ' + error.message);
+                resultArea.innerHTML = '<p class="placeholder-text" style="color:red;">生成失敗，請重試。</p>';
+            } finally {
+                // Reset Button if this was the last active request
+                // (Though in this specific UI, even if multiple are flying, only one btn type is usually active)
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+            }
+        }
+
+        async function handleSaveImage() {
+            if (!state.lastImage) return;
+
+            try {
+                const link = document.createElement('a');
+                link.href = state.lastImage;
+                link.download = `${state.lastPrompt || 'generated-image'}.png`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+
+                // UI Feedback
+                const btn = els.btnSaveImage;
+                const originalContent = btn.innerHTML;
+
+                btn.classList.add('success');
+                btn.innerHTML = `
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                    <span>已儲存 ✓</span>
+                `;
+
+                setTimeout(() => {
+                    btn.classList.remove('success');
+                    btn.innerHTML = originalContent;
+                }, 2000);
+
+            } catch (err) {
+                console.error('Save failed:', err);
+                alert('儲存失敗');
+            }
+        }
+
+        // --- EVENT HANDLERS UPDATE ---
+
+        // FBS Generate
+        function handleFbsGenerate() {
+            // ... validation logic ...
+            // Validate
+            // Check if any slot is empty
+            const incomplete = [];
+            if (state.selected.f.length === 0) incomplete.push('功能');
+            if (state.selected.b.length === 0) incomplete.push('行為');
+            if (state.selected.s.length === 0) incomplete.push('結構');
+
+            if (incomplete.length > 0) {
+                alert(`請完成 ${incomplete.join('、')} 詞彙選擇`);
+                return;
+            }
+
+            const parts = {
+                f: state.selected.f.map(item => item.label).join('、'), // Use label string
+                b: state.selected.b.map(item => item.label).join('、'),
+                s: state.selected.s.map(item => item.label).join('、')
+            };
+
+            const finalPrompt = `請生成一款 ${parts.f} 的運動水壺，使用者可透過 ${parts.b} 進行操作，其結構包含 ${parts.s}。`;
+
+            log(`[FBS] Sending Prompt: ${finalPrompt}`);
+            runGenerationFlow(finalPrompt, 'fbs');
+        }
+
+        // Natural Generate
+        els.btnGenerateNatural.addEventListener('click', () => {
+            const input = els.textInputNatural.value.trim();
+            if (!input) return alert('請輸入設計想法');
+
+            log(`[Natural] Sending Prompt: ${input}`);
+            runGenerationFlow(input, 'natural');
+        });
+
+
+        function log(msg) {
+            const logContent = document.getElementById('log-content');
+            const timestamp = new Date().toLocaleTimeString();
+            logContent.innerHTML += `<div style="margin-top:5px; border-top:1px dashed #eee; padding-top:5px;">[${timestamp}] ${msg.replace(/\n/g, '<br>')}</div>`;
+            logContent.scrollTop = logContent.scrollHeight;
+        }
+    </script>
+</body>
+
+</html>
